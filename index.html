@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src https://mainnet1.neo.coz.io https://rpc10.n3.nspcc.ru:10331 https://n3seed1.ngd.network:10332; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Tallyspar · Neo N3 balance check</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><img src="mark.svg" alt="" width="36" height="36">Tallyspar</div>
+    <div class="settings">
+      <label for="lang" data-t="language" class="sr"></label>
+      <select id="lang">
+        <option value="en" lang="en">English</option>
+        <option value="zh" lang="zh-Hans">简体中文</option>
+        <option value="ja" lang="ja">日本語</option>
+        <option value="es" lang="es">Español</option>
+      </select>
+      <button id="theme" type="button">
+        <span class="sr" data-t="theme"></span>
+        <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+  <noscript>Enable JavaScript to run this local check, or use node cli.js --demo.</noscript>
+  <main>
+    <section id="desk">
+      <p class="network"><span aria-hidden="true"></span><span data-t="mainnet"></span></p>
+      <h1 id="title"></h1>
+      <p class="lead" data-t="lead"></p>
+      <form id="query" autocomplete="off" novalidate>
+        <div class="line">
+          <label for="address" data-t="address"></label>
+          <button type="button" id="clear" class="link" data-t="clear"></button>
+        </div>
+        <input id="address" aria-describedby="protect privacy" type="text" autocapitalize="off" spellcheck="false" autocomplete="off" dir="ltr">
+        <p id="protect" data-t="protect" class="small"></p>
+        <div class="buttons">
+          <button type="submit" class="primary" id="submit">
+            <span data-t="check"></span><span aria-hidden="true">→</span>
+          </button>
+          <button type="button" id="demo" class="link" data-t="demo"></button>
+          <button type="button" id="cancel" class="link" data-t="cancel" hidden></button>
+        </div>
+        <div id="notice" role="status" aria-live="polite"></div>
+        <div class="line" id="sources">
+          <label for="node" data-t="source"></label>
+          <select id="node" aria-describedby="automatic">
+            <option value="auto" data-t="auto"></option>
+          </select>
+        </div>
+        <p class="small" id="automatic" data-t="autoHelp"></p>
+        <p class="small" id="privacy" data-t="privacy"></p>
+      </form>
+    </section>
+    <section id="output" aria-labelledby="sheet-title" hidden>
+      <div class="ticket">
+        <div class="stub">
+          <svg viewBox="0 0 260 80" preserveAspectRatio="none" aria-hidden="true" id="waves"></svg>
+          <div>
+            <div id="kind"></div>
+            <h2 id="sheet-title" tabindex="-1" data-t="receipt"></h2>
+          </div>
+          <button id="print">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+              <path d="M6 8V3h12v5M6 17H2V8h20v9h-4M6 14h12v7H6zM17 11h2"/>
+            </svg>
+            <span data-t="print" class="sr"></span>
+          </button>
+        </div>
+        <div id="record"></div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <span data-t="tagline"></span>
+    <span><a href="README.md" data-t="help"></a> · Apache-2.0</span>
+  </footer>
+</body>
+</html>
