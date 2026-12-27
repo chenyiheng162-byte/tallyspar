@@ -98,7 +98,7 @@ function evidence(row, t) {
 function report(r, t, input, diff) {
   const lines = [
     'Tallyspar · ' + t.mainnet + ' · ' + (r.saved ? t.offline : t.live),
-    r.address + ' · ' + r.at, t[r.status], '',
+    r.address + ' · ' + r.at, r.saved ? t.offlineNote : t[r.status], '',
   ]
   for (const key of ['neo', 'gas', 'pending']) {
     lines.push(t[key] + '  ' + amount(r[key], key, t.unknown) + ' · ' + t[r.checks[key]])

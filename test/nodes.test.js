@@ -197,3 +197,16 @@ test('translations cover the complete diagnostic vocabulary', () => {
     assert.ok(Object.values(language).every(s => typeof s === 'string' && s.trim()))
   }
 })
+
+test('a missing contract reading and split account states are order independent', async () => {
+  for (const absent of ['coz', 'nspcc']) {
+    const r = await cluster((n, f, v) => {
+      if (f === 'index') v.balance = []
+      if (f === 'neo') v.stack = []
+      if (f === 'state' && n === absent) v.stack = [{ type: 'Any' }]
+    }).read()
+    assert.equal(r.checks.neo, 'different')
+    assert.equal(r.neo, null)
+    assert.equal(r.status, 'conflict')
+  }
+})
