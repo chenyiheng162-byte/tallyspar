@@ -6,7 +6,7 @@ import { check, endpoints, replay, summary } from './lib/check.js'
 import { compare, units } from './lib/amount.js'
 import { NEO, GAS } from './lib/decode.js'
 import { checkReceipt } from './lib/receipt.js'
-import { receiptLines, formatReading } from './lib/presentation.js'
+import { paymentDetails, formatReading } from './lib/presentation.js'
 import { parseAddress } from './lib/address.js'
 import { makeSnapshot, parseSnapshot, compareSnapshots, SNAPSHOT_LIMIT } from './lib/snapshot.js'
 import example from './lib/example.js'
@@ -50,11 +50,12 @@ function notice(key = '', warning = false) {
       area.append(link)
     }
   }
-  $('notice').classList.toggle('warning', warning)
+  area.classList.toggle('warning', warning)
 }
 
 function configure() {
   const payment = mode.value === 'receipt'
+  document.title = 'Tallyspar · ' + (payment ? t.receiptMode : t.receipt)
   $('address-label').textContent = payment ? t.recipient : t.address
   $('transaction').hidden = !payment
   $('sources').hidden = payment
@@ -68,7 +69,6 @@ function localize() {
   const lang = $('lang').value
   t = languages[lang]
   document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang
-  document.title = 'Tallyspar · ' + t.receipt
   document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t[e.dataset.t] })
   $('theme').title = t.theme
   $('print').title = t.print
@@ -293,19 +293,19 @@ function historyPanel(r) {
 
 function paymentSlip(r) {
   const content = $('record')
-  const [conclusion, ...lines] = receiptLines(r, t)
+  const { conclusion, amounts, warnings } = paymentDetails(r, t)
   const status = el('p', conclusion, 'outcome')
-  status.id = 'outcome'
   if (r.status !== 'received') status.classList.add('warning')
   const meta = el('div', null, 'meta')
   meta.append(el('div', t.recipient), el('code', r.address))
-  content.replaceChildren(meta, status)
-  for (const line of lines) {
-    if (line.startsWith('0x')) content.append(el('code', line))
-    else if (line === t.txNote) content.append(el('p', line, 'small'))
-    else if (line.startsWith(t.txNeo) || line.startsWith(t.txGas)) content.append(el('p', line, 'paid'))
-    else content.append(el('p', line, 'warning small'))
-  }
+  const verdict = el('div')
+  verdict.id = 'outcome'
+  verdict.append(status)
+  content.replaceChildren(meta, verdict)
+  for (const line of amounts) verdict.append(el('p', line, 'paid'))
+  for (const line of warnings) verdict.append(el('p', line, 'warning small'))
+  for (const hash of r.aliases) content.append(el('code', hash))
+  content.append(el('p', t.txNote, 'small'))
   content.append(el('h3', t.txid), el('code', r.txid))
   if (r.blockHash) content.append(el('h3', t.txBlock), el('code', r.blockHash))
 }
@@ -364,7 +364,7 @@ function busy(state) {
   $('output').setAttribute('aria-busy', String(state))
 }
 
-function reset() {
+function reset(keepLegacy = false) {
   active?.abort()
   active = null
   busy(false)
@@ -372,6 +372,7 @@ function reset() {
   txid.removeAttribute('aria-invalid')
   $('record').replaceChildren()
   $('output').hidden = true
+  if (keepLegacy === true && message === 'legacyAddress') return
   address.removeAttribute('aria-invalid')
   notice()
 }
@@ -423,11 +424,11 @@ $('query').onsubmit = event => {
 }
 $('clear').onclick = () => { reset(); address.value = txid.value = ''; address.focus() }
 mode.onchange = () => {
-  reset()
+  reset(true)
   txid.value = ''
   configure()
 }
-txid.oninput = reset
+txid.oninput = () => reset(true)
 $('cancel').onclick = () => { reset(); notice('cancelled'); address.focus() }
 $('demo').onclick = () => { address.value = ''; run(true) }
 address.oninput = async () => {
@@ -439,6 +440,7 @@ address.oninput = async () => {
     await parseAddress(input)
   } catch (issue) {
     if (issue.message === 'legacyAddress' && address.value.trim() === input && !active && !result) {
+      address.setAttribute('aria-invalid', 'true')
       notice('legacyAddress', true)
     }
   }
@@ -448,8 +450,8 @@ source.onchange = () => {
   if (source.value === 'auto') source.setAttribute('aria-describedby', 'automatic')
   else source.removeAttribute('aria-describedby')
   if (!result?.saved) {
-    reset()
-    if (address.value) notice('checkAgain')
+    reset(true)
+    if (address.value && message !== 'legacyAddress') notice('checkAgain')
   }
 }
 $('print').onclick = () => window.print()

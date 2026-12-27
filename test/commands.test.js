@@ -122,7 +122,7 @@ test('Legacy guidance works before any file or node access in all four languages
   let calls = 0
   const legacy = 'ANeo2toNeo3MigrationAddressxwPB2Hz'
   for (const [lang, t] of Object.entries({ en, zh, ja, es })) {
-    for (const options of [[], ['--tx', txid], ['--compare', 'missing.json']]) {
+    for (const options of [[], ['--tx', txid], ['--tx', 'bad'], ['--compare', 'missing.json']]) {
       const result = await run([legacy, '--lang', lang, ...options], () => { calls++ })
       assert.deepEqual(result, { code: 2, stderr: t.legacyAddress })
       for (const detail of ['2025-10-31', '2026-07-08', '2026-12-27',
@@ -195,4 +195,23 @@ test('refuse invalid, oversized, future or mismatched files before querying any 
     assert.deepEqual(await compare(old), { code: 2, stderr })
   }
   assert.equal(calls, 0)
+})
+
+test('a NEO receipt answers the GAS question explicitly in all four languages', async () => {
+  const neo = '0xef4073a0f2b305a38ec4050e4d3d28bc40ea63f5'
+  const neoOnly = async (url, init) => {
+    const reply = await payment(neo)(url, init).json()
+    if (reply.result.executions) {
+      reply.result.executions[0].notifications[0].state.value[2].value = '121'
+    }
+    return Response.json(reply)
+  }
+  for (const [lang, t] of Object.entries({ en, zh, ja, es })) {
+    const args = [recipient, '--tx', txid, '--lang', lang]
+    const { code, stdout } = await run(args, neoOnly)
+    assert.equal(code, 0)
+    assert.ok(stdout.includes(t.txNeo + ' · 121'))
+    assert.ok(stdout.includes(t.txNoGas))
+    assert.ok(!(await run(args, payment())).stdout.includes(t.txNoGas))
+  }
 })

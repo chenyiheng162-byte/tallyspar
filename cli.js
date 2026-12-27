@@ -6,46 +6,13 @@ import { compare, format, units } from './lib/amount.js'
 import { checkReceipt } from './lib/receipt.js'
 import { parseAddress } from './lib/address.js'
 import { makeSnapshot, parseSnapshot, compareSnapshots, SNAPSHOT_LIMIT } from './lib/snapshot.js'
-import { formatReading, receiptLines } from './lib/presentation.js'
+import { formatReading, paymentDetails } from './lib/presentation.js'
+import { help } from './lib/help.js'
 import sample from './lib/example.js'
 import en from './locales/en.js'
 import zh from './locales/zh.js'
 import ja from './locales/ja.js'
 import es from './locales/es.js'
-
-const help = `Tallyspar · Check native balances or a Neo N3 payment
-  node cli.js ADDRESS [--save NEW] [--compare OLD] [options]
-  node cli.js RECIPIENT --tx TXID [--lang LANG] [--json]
-  node cli.js --demo [options]
-
-Use public addresses and transaction IDs only. Never enter keys or recovery
-phrases. Nodes see your IP and the queried address or transaction ID. Your
-shell may keep command history. Use the N address on your N3 Receive screen.
-
-  --tx TXID                  Check an N3 transfer to RECIPIENT (N3 address).
-                             Only the 0x + 64 hex transaction ID goes to
-                             COZ and NSPCC. Match the recipient locally.
-  --save NEW                 Save live balances and address to a new file.
-  --compare OLD              Compare with an earlier file for this account.
-  --lang en|zh|ja|es         Choose the report language. Default is English.
-  --json                     Write JSON with integer strings and units.
-  --help, -h                 Show this help.
-
-N3 balance options only (up to eight decimal places for GAS)
-
-  --demo                     Replay a saved MainNet example offline.
-  --node auto|coz|nspcc|ngd  Auto checks COZ and NSPCC, then NGD if needed.
-  --wallet-neo N             Compare whole NEO shown in your wallet.
-  --wallet-gas N             Compare GAS shown in your wallet.
-  --fee N                    Check a quoted total fee in GAS.
-  --send N                   Include GAS to send. Requires --fee.
-  --reserve N                Set GAS aside. Requires --fee.
-  --summary                  Redact account details. No --save or --compare.
-
-Wallet inputs and files stay local. Saved files can be edited. A balance
-change alone cannot prove a payment. Demo data cannot be saved or compared.
-Exit 0 for balances read or a confirmed native transfer in, 1 for conflicts,
-missing balances, unconfirmed receipts or runtime errors, 2 for bad input.`
 
 const languages = { en, zh, ja, es }
 const amounts = {
@@ -71,6 +38,21 @@ function parse(args) {
     throw Error('usage')
   }
   return { ...values, address: positionals[0]?.trim() }
+}
+
+// Even a parser error can contain a private argument. Recover only an
+// unambiguous language option before the end-of-options marker.
+function usageError(args) {
+  let language
+  if (!Array.isArray(args)) return en.invalidOptions
+  for (const [i, arg] of args.entries()) {
+    if (arg === '--') break
+    if (typeof arg !== 'string' || !/^--lang(?:=|$)/.test(arg)) continue
+    const value = arg === '--lang' ? args[i + 1] : arg.slice(7)
+    if (language || typeof value !== 'string' || !Object.hasOwn(languages, value)) return en.invalidOptions
+    language = languages[value]
+  }
+  return (language ?? en).invalidOptions
 }
 
 function validateOptions(flags) {
@@ -206,9 +188,11 @@ function receipt(r, flags, t) {
     ...r, network: 'Neo N3 MainNet', units: { neo: '1 NEO', gas: '0.00000001 GAS' },
     sources: { coz: endpoints.coz, nspcc: endpoints.nspcc },
   }, null, 2)
+  const { conclusion, amounts, warnings } = paymentDetails(r, t)
   const lines = [
     'Tallyspar · ' + t.mainnet + ' · ' + t.receiptMode,
-    t.recipient + '  ' + r.address, t.txid + '  ' + r.txid, ...receiptLines(r, t),
+    t.recipient + '  ' + r.address, t.txid + '  ' + r.txid,
+    conclusion, ...amounts, ...warnings, ...r.aliases, t.txNote,
   ]
   if (r.blockHash) lines.push(t.txBlock + '  ' + r.blockHash)
   return lines.join('\n')
@@ -237,10 +221,10 @@ export async function run(args, fetchImpl = globalThis.fetch) {
   try {
     flags = parse(args)
   } catch {
-    return { code: 2, stderr: 'Invalid arguments. Run node cli.js --help.' }
+    return { code: 2, stderr: usageError(args) }
   }
-  if (flags.help) return { code: 0, stdout: help }
   const t = languages[flags.lang]
+  if (flags.help) return { code: 0, stdout: help(flags.lang, t) }
   try {
     validateOptions(flags)
     if (flags.tx !== undefined) {

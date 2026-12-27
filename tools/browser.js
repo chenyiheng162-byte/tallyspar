@@ -191,19 +191,38 @@ async function snapshot(t) {
   const saved = JSON.parse(await file.text())
   assert(saved.address === example.address && saved.gas === '87453844' && !saved.rows, 'Saved file')
   assert(get('changes').matches('[role=status],[aria-live],output'), 'Comparison announcements')
-  async function load(contents, expected) {
+  function choose(contents, read) {
     const transfer = new win.DataTransfer()
     transfer.items.add(new win.File([contents], 'earlier.json', { type: 'application/json' }))
-    get('oldSnapshot').files = transfer.files
-    get('oldSnapshot').dispatchEvent(new win.Event('change', { bubbles: true }))
+    const input = get('oldSnapshot')
+    input.files = transfer.files
+    if (read) input.files[0].text = read
+    input.dispatchEvent(new win.Event('change', { bubbles: true }))
+  }
+  async function load(contents, expected) {
+    choose(contents)
     await until(() => get('changes').innerText.includes(expected))
     layout()
   }
   const before = { ...saved, at: '2021-01-01T00:00:00.000Z', gas: '87453845', pending: null }
   await load(JSON.stringify(before), '-0.00000001')
   assert(get('changes').innerText.includes(t.unknown), 'Missing old value treated as zero')
+  const original = get('lang').value
+  change('lang', original === 'en' ? 'ja' : 'en')
+  assert(get('changes').innerText.includes('-0.00000001'), 'Lost comparison on language change')
+  change('lang', original)
+  let release
+  choose('{}', () => new Promise(resolve => { release = resolve }))
   await load('{', t.invalidSnapshot)
-  assert(!get('changes').innerText.includes('-0.00000001'), 'Stale comparison')
+  release(JSON.stringify(before))
+  await pause()
+  assert(get('changes').innerText.includes(t.invalidSnapshot) &&
+    !get('changes').innerText.includes('-0.00000001'), 'Stale comparison')
+  await load(JSON.stringify({ ...before, address: 'NWf1NLqnUEe55eq4TW3V1DwUhhhzJfrDTe' }), t.snapshotMismatch)
+  await load(JSON.stringify(saved), t.snapshotOrder)
+  let opened = false
+  choose(' '.repeat(4097), () => { opened = true })
+  assert(!opened && get('changes').innerText.includes(t.invalidSnapshot), 'Read oversized file')
   assert(!calls.length, 'File action contacted a node')
 }
 
@@ -264,7 +283,22 @@ async function legacy(lang) {
     assert(get('output').hidden && notice.matches('[role=status],[aria-live]'), 'Legacy announcement')
     layout()
   }
-  submit(address)
+  type('address', address)
+  get('clear').click()
+  await pause()
+  assert(!notice.innerText && !calls.length, 'Stale guidance after clearing the address')
+  type('address', address)
+  await until(() => notice.querySelector('a'))
+  guidance()
+  assert(!calls.length, 'Pasting a Legacy address sent a request')
+  change('mode', 'receipt')
+  type('txid', '0x')
+  guidance()
+  get('submit').click()
+  await until(() => win.document.activeElement === get('address') && notice.querySelector('a'))
+  guidance()
+  change('mode', 'balance')
+  get('submit').click()
   await until(() => get('address').getAttribute('aria-invalid') === 'true')
   assert(win.document.activeElement === get('address'), 'Legacy focus')
   guidance()
@@ -304,7 +338,7 @@ try {
   await simulatedNodes()
   await mobileFlows()
   frame.remove()
-  status.textContent = 'Passed · 88 layouts and simulated RPC checks'
+  status.textContent = 'Passed · 88 example layouts and 8 mobile file, receipt and Legacy runs with simulated nodes'
 } catch (error) {
   status.textContent = 'Failed · ' + frame.width + ' px · ' + error.message
 }
