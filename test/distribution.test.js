@@ -26,7 +26,8 @@ test('the loopback preview resolves the site, its module graph and browser check
     if (url.endsWith('.js')) assert.match(type, /javascript/)
     if (!/javascript|html/.test(type)) continue
     for (const [, ref] of text.matchAll(/(?:src="|href="|^import .+ from ')([^'"]+)/gm)) {
-      queue.add(new URL(ref, 'http://localhost' + url).pathname)
+      const target = new URL(ref, 'http://localhost' + url)
+      if (target.host === 'localhost') queue.add(target.pathname)
     }
   }
   for (const file of ['/lib/check.js', '/locales/ja.js', '/mark.svg', '/tools/browser.js']) assert.ok(queue.has(file))

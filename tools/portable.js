@@ -23,6 +23,6 @@ export const page = read('index.html')
   .replaceAll('mark.svg', mark)
   .replace('<link rel="stylesheet" href="style.css">', () => '<style>' + css + '</style>')
   .replace('<script type="module" src="app.js"></script>', () => '<script type="module">' + app + '</script>')
-  .replace('<a href="README.md" data-t="help"></a> · ', 'Tallyspar · ')
+  .replace('<a href="https://github.com/chenyiheng162-byte/tallyspar#readme" data-t="help"></a> · ', 'Tallyspar · ')
 
 if (import.meta.main) process.stdout.write(page)

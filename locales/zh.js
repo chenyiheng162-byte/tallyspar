@@ -46,7 +46,7 @@ export default {
   noNeo: 'NEO 余额为零',
   candidate: '候选人公钥',
   aliases: '其他合约使用了相同的代币符号',
-  aliasNote: '这些代币未计入余额。只统计合约哈希与原生合约一致的资产。',
+  aliasNote: '以上余额没有算进这些代币。代币合约想报多少余额都行，哪怕这个地址从没用过它。它们显示的大额“GAS”不是真正的 GAS，不能用来付手续费。',
   compare: '与我的钱包比对',
   compareHint: '填写钱包中此地址显示的金额。没有显示的请留空。GAS 的小数点请用英文句点（.）。',
   walletNeo: '钱包显示的 NEO',

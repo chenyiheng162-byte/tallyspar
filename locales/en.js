@@ -46,7 +46,7 @@ export default {
   noNeo: 'No NEO balance',
   candidate: 'Candidate public key',
   aliases: 'Other contracts use the same symbol',
-  aliasNote: 'Excluded from these balances. Only the native contract hashes count.',
+  aliasNote: 'Not counted above. A token contract can report any balance it likes, even for an address that never used it. A large “GAS” amount from one of these is not GAS and cannot pay fees.',
   compare: 'Compare with my wallet',
   compareHint: 'Enter what the wallet shows for this address. Leave missing values blank. Use a decimal point for GAS.',
   walletNeo: 'NEO in wallet',

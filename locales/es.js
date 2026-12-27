@@ -46,7 +46,7 @@ export default {
   noNeo: 'Sin saldo de NEO',
   candidate: 'Clave pública del candidato',
   aliases: 'Otros contratos usan el mismo símbolo',
-  aliasNote: 'Quedan fuera de estos saldos. Solo se cuentan los contratos nativos identificados por su hash.',
+  aliasNote: 'No se cuentan arriba. Un contrato de token puede declarar el saldo que quiera, incluso para una dirección que nunca lo usó. Una cantidad grande de «GAS» de uno de estos contratos no es GAS y no sirve para pagar comisiones.',
   compare: 'Comparar con mi cartera',
   compareHint: 'Introduce los saldos que muestra tu cartera para esta dirección. Deja en blanco los que falten. Usa un punto decimal para GAS.',
   walletNeo: 'NEO en la cartera',

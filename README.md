@@ -41,6 +41,17 @@ Use `--help` for all options. JSON amounts are integer strings in the units give
 
 For [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site), publish the root of `main`. The static site uses relative paths. Serve the source modules over HTTPS or localhost. Check [browser access](proof/README.md#live-browser-check) from the final origin.
 
+## The two GAS tokens you never bought
+
+Two N3 MainNet contracts use the symbol GAS and report exactly 100,000,000 GAS for every address in the capture, all 42 of them. A freshly made, never used address gets the same answer from the public nodes. The token index lists both with `lastupdatedblock` 0, so no transfer put them there.
+
+| Contract | Name it gives |
+| --- | --- |
+| `0xb249c1c038545a9e9d223f54accd85e457e4909e` | GAS |
+| `0x53186ae99546421509079d44a5383ed26e3bca44` | FakeToken2 |
+
+Native GAS is `0xd2a4cff31913016155e38e474a2c06d08be276cf`. Tallyspar counts only that one and lists the others separately. If you read `getnep17balances` in your own app, match the hash and never the symbol.
+
 ## What the numbers mean
 
 | Reading | How it is checked |

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 
 const types = { json: 'application/json', html: 'text/html', css: 'text/css', js: 'text/javascript', png: 'image/png', md: 'text/plain', svg: 'image/svg+xml' }
 const files = new Set([
-  '/index.html', '/app.js', '/style.css', '/mark.svg', '/README.md', '/LICENSE', '/NEXT.md',
+  '/index.html', '/app.js', '/style.css', '/mark.svg', '/README.md', '/LICENSE', 
   '/tools/browser.html', '/tools/browser.js', '/proof/tallyspar.png', '/proof/mobile.png',
   '/proof/README.md', '/proof/mainnet.json'
 ])
