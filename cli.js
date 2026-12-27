@@ -1,34 +1,51 @@
 #!/usr/bin/env node
+import { constants, open, writeFile } from 'node:fs/promises'
 import { parseArgs } from 'node:util'
 import { check, endpoints, replay, summary } from './lib/check.js'
 import { compare, format, units } from './lib/amount.js'
+import { checkReceipt } from './lib/receipt.js'
+import { parseAddress } from './lib/address.js'
+import { makeSnapshot, parseSnapshot, compareSnapshots, SNAPSHOT_LIMIT } from './lib/snapshot.js'
+import { formatReading, receiptLines } from './lib/presentation.js'
 import sample from './lib/example.js'
 import en from './locales/en.js'
 import zh from './locales/zh.js'
 import ja from './locales/ja.js'
 import es from './locales/es.js'
 
-const help = `Tallyspar · Check native NEO and GAS on Neo N3 MainNet
-  node cli.js ADDRESS [options]
+const help = `Tallyspar · Check native balances or a Neo N3 payment
+  node cli.js ADDRESS [--save NEW] [--compare OLD] [options]
+  node cli.js RECIPIENT --tx TXID [--lang LANG] [--json]
   node cli.js --demo [options]
 
-Use a public N3 address only. Never enter keys or recovery phrases.
-Nodes see your address and IP. Your shell may keep command history.
+Use public addresses and transaction IDs only. Never enter keys or recovery
+phrases. Nodes see your IP and the queried address or transaction ID. Your
+shell may keep command history. Use the N address on your N3 Receive screen.
+
+  --tx TXID                  Check an N3 transfer to RECIPIENT (N3 address).
+                             Only the 0x + 64 hex transaction ID goes to
+                             COZ and NSPCC. Match the recipient locally.
+  --save NEW                 Save live balances and address to a new file.
+  --compare OLD              Compare with an earlier file for this account.
+  --lang en|zh|ja|es         Choose the report language. Default is English.
+  --json                     Write JSON with integer strings and units.
+  --help, -h                 Show this help.
+
+N3 balance options only (up to eight decimal places for GAS)
 
   --demo                     Replay a saved MainNet example offline.
   --node auto|coz|nspcc|ngd  Auto checks COZ and NSPCC, then NGD if needed.
-  --lang en|zh|ja|es         Choose the report language. Default is English.
   --wallet-neo N             Compare whole NEO shown in your wallet.
   --wallet-gas N             Compare GAS shown in your wallet.
   --fee N                    Check a quoted total fee in GAS.
   --send N                   Include GAS to send. Requires --fee.
   --reserve N                Set GAS aside. Requires --fee.
-  --json                     Write JSON with integer strings and units.
-  --summary                  Print only a redacted support summary.
-  --help, -h                 Show this help.
+  --summary                  Redact account details. No --save or --compare.
 
-Amounts stay local. Use a decimal point and up to eight places for GAS.
-Exit 0 for both balances, 1 for missing balances or conflicts, 2 for bad input.`
+Wallet inputs and files stay local. Saved files can be edited. A balance
+change alone cannot prove a payment. Demo data cannot be saved or compared.
+Exit 0 for balances read or a confirmed native transfer in, 1 for conflicts,
+missing balances, unconfirmed receipts or runtime errors, 2 for bad input.`
 
 const languages = { en, zh, ja, es }
 const amounts = {
@@ -38,7 +55,8 @@ const amounts = {
 const options = {
   help: { type: 'boolean', short: 'h' }, demo: { type: 'boolean' },
   summary: { type: 'boolean' }, json: { type: 'boolean' },
-  node: { type: 'string', default: 'auto' }, lang: { type: 'string', default: 'en' },
+  tx: { type: 'string' }, save: { type: 'string' }, compare: { type: 'string' },
+  node: { type: 'string' }, lang: { type: 'string', default: 'en' },
   ...Object.fromEntries(Object.keys(amounts).map(key => [key, { type: 'string' }])),
 }
 
@@ -47,12 +65,23 @@ function parse(args) {
   const names = tokens.filter(token => token.kind === 'option').map(token => token.name)
   if (new Set(names).size !== names.length ||
       !Object.hasOwn(languages, values.lang) ||
-      (values.node !== 'auto' && !Object.hasOwn(endpoints, values.node)) ||
-      (values.demo && values.node !== 'auto') ||
+      (values.node !== undefined && values.node !== 'auto' && !Object.hasOwn(endpoints, values.node)) ||
+      (values.demo && values.node !== undefined && values.node !== 'auto') ||
       (!values.help && positionals.length !== (values.demo ? 0 : 1))) {
     throw Error('usage')
   }
-  return { ...values, address: positionals[0] }
+  return { ...values, address: positionals[0]?.trim() }
+}
+
+function validateOptions(flags) {
+  const tx = flags.tx !== undefined
+  const files = flags.save !== undefined || flags.compare !== undefined
+  if (tx && (flags.node !== undefined || flags.demo || flags.summary ||
+      Object.keys(amounts).some(key => flags[key] !== undefined))) throw Error('invalidOptions')
+  if (files && flags.demo) throw Error('snapshotDemo')
+  if (files && (tx || flags.summary || flags.save?.trim() === '' || flags.compare?.trim() === '')) {
+    throw Error('invalidOptions')
+  }
 }
 
 function localAmounts(flags) {
@@ -127,16 +156,77 @@ function report(r, t, input, diff) {
   return lines.join('\n')
 }
 
-function render(r, flags, t, input) {
+async function earlierFile(path, address) {
+  await parseAddress(address)
+  let before
+  try {
+    await using file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK)
+    const stat = await file.stat()
+    if (!stat.isFile() || stat.size > SNAPSHOT_LIMIT) throw Error('invalidSnapshot')
+    // Cap the actual bytes as well, even if the file grows after stat().
+    const buffer = Buffer.alloc(SNAPSHOT_LIMIT + 1)
+    let length = 0
+    while (length < buffer.length) {
+      const { bytesRead } = await file.read(buffer, length, buffer.length - length)
+      if (!bytesRead) break
+      length += bytesRead
+    }
+    if (length > SNAPSHOT_LIMIT) throw Error('invalidSnapshot')
+    before = await parseSnapshot(new TextDecoder('utf-8', { fatal: true }).decode(buffer.subarray(0, length)))
+  } catch {
+    throw Error('invalidSnapshot')
+  }
+  // The command line alone decides which address to query.
+  if (before.network !== 'Neo N3 MainNet' || before.address !== address) throw Error('snapshotMismatch')
+  if (Date.parse(before.at) > Date.now()) throw Error('snapshotOrder')
+  return before
+}
+
+async function saveFile(path, after) {
+  try {
+    await writeFile(path, JSON.stringify(after, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
+  } catch {
+    throw Error('snapshotWrite')
+  }
+}
+
+function changes({ before, after, delta }, t) {
+  const lines = ['', t.before + '  ' + before.at, t.after + '  ' + after.at]
+  for (const key of Object.keys(delta)) {
+    const value = reading => formatReading(reading[key], key, t)
+    lines.push(t[key] + '  ' + value(before) + ' → ' + value(after) +
+      ' · ' + t.delta + '  ' + value(delta))
+  }
+  lines.push(t.fileHint)
+  return lines.join('\n')
+}
+
+function receipt(r, flags, t) {
+  if (flags.json) return JSON.stringify({
+    ...r, network: 'Neo N3 MainNet', units: { neo: '1 NEO', gas: '0.00000001 GAS' },
+    sources: { coz: endpoints.coz, nspcc: endpoints.nspcc },
+  }, null, 2)
+  const lines = [
+    'Tallyspar · ' + t.mainnet + ' · ' + t.receiptMode,
+    t.recipient + '  ' + r.address, t.txid + '  ' + r.txid, ...receiptLines(r, t),
+  ]
+  if (r.blockHash) lines.push(t.txBlock + '  ' + r.blockHash)
+  return lines.join('\n')
+}
+
+function render(r, flags, t, input, history) {
   if (flags.summary) {
     const text = summary(r, t)
     return flags.json ? JSON.stringify({ summary: text }) : text
   }
   const comparison = compare(r, input)
-  if (!flags.json) return report(r, t, input, comparison)
+  if (!flags.json) {
+    const text = report(r, t, input, comparison)
+    return history ? text + '\n' + changes(history, t) : text
+  }
   const atom = '0.00000001 GAS'
   return JSON.stringify({
-    ...r, comparison, network: 'Neo N3 MainNet',
+    ...r, comparison, history, network: 'Neo N3 MainNet',
     units: { neo: '1 NEO', gas: atom, pending: atom, neoDelta: '1 NEO', gasDelta: atom, remainder: atom },
     sources: Object.fromEntries(r.rows.map(row => [row.node, endpoints[row.node]])),
   }, null, 2)
@@ -152,12 +242,24 @@ export async function run(args, fetchImpl = globalThis.fetch) {
   if (flags.help) return { code: 0, stdout: help }
   const t = languages[flags.lang]
   try {
+    validateOptions(flags)
+    if (flags.tx !== undefined) {
+      const r = await checkReceipt(flags.address, flags.tx, { fetchImpl })
+      return { code: r.status === 'received' ? 0 : 1, stdout: receipt(r, flags, t) }
+    }
     const input = localAmounts(flags)
+    const before = flags.compare ? await earlierFile(flags.compare, flags.address) : undefined
     const r = flags.demo ? await replay(sample) : await check(flags.address, { node: flags.node, fetchImpl })
-    const problem = r.pendingConflict || r.neo == null || r.gas == null || r.aliasConflict || r.changing || r.vote.status === 'voteConflict'
-    return { code: problem ? 1 : 0, stdout: render(r, flags, t, input) }
+    const after = before || flags.save ? makeSnapshot(r) : undefined
+    const history = before ? { before, after, delta: compareSnapshots(before, after) } : undefined
+    if (flags.save) await saveFile(flags.save, after)
+    const problem = r.pendingConflict || r.neo == null || r.gas == null ||
+      r.aliasConflict || r.changing || r.vote.status === 'voteConflict'
+    return { code: problem ? 1 : 0, stdout: render(r, flags, t, input, history) }
   } catch (error) {
-    const invalid = ['invalidAddress', 'evmAddress', 'legacyAddress', 'invalidAmount', 'needFee']
+    const invalid = ['invalidAddress', 'evmAddress', 'legacyAddress', 'invalidAmount', 'needFee',
+      'invalidOptions', 'invalidTx', 'invalidSnapshot', 'snapshotMismatch', 'snapshotOrder', 'snapshotDemo']
+    if (error.message === 'snapshotWrite') return { code: 1, stderr: t.snapshotWrite }
     if (invalid.includes(error.message)) return { code: 2, stderr: t[error.message] }
     return { code: 1, stderr: t.badReply }
   }
