@@ -29,6 +29,7 @@ export default {
   empty: 'Both native balances read zero for this address. Check the network and other accounts in your wallet.',
   partial: 'Some readings are missing. Check the evidence and try another node.',
   conflict: 'Readings differ. Conflicting amounts are hidden. Wait a few blocks and try again.',
+  growing: 'Lowest reading. It grows with every block.',
   single: 'Only one node supplied this reading.',
   agreed: 'Multiple nodes agree',
   matched: 'Contract and token index agree',

@@ -64,7 +64,9 @@ Checked 320, 360, 390, 460, 480, 768, 811, 900, 1024, 1280 and 1440 CSS pixels. 
 
 ## Live browser check
 
-**Pending.** Run this from the published HTTPS origin. A successful CLI query cannot confirm browser access.
+**Done on 2026-12-27 around 06:32 UTC**, in headless Chrome 159 on macOS from `https://chenyiheng162-byte.github.io`. All six methods answered from COZ, NSPCC and NGD, each picked on its own. With COZ blocked, automatic mode said that some requests failed and used the other two. Loading the page sent no RPC request. The live page did not overflow at 360 px in Chinese, Japanese or Spanish. Nobody has tried it with a real screen reader or a physical phone yet.
+
+To repeat it from another origin:
 
 1. Open developer tools and load the page. The example should make no RPC requests.
 2. Select one node and check the public example address. Repeat for each endpoint below.

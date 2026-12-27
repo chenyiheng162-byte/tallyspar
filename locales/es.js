@@ -29,6 +29,7 @@ export default {
   empty: 'Los saldos de NEO y GAS de esta dirección figuran en cero. Comprueba la red y las demás cuentas de tu cartera.',
   partial: 'Faltan datos. Revisa las respuestas y prueba con otro nodo.',
   conflict: 'Los datos difieren. Se ocultan los importes en conflicto. Espera unos bloques y vuelve a intentarlo.',
+  growing: 'La lectura más baja. Aumenta con cada bloque.',
   single: 'Solo un nodo proporcionó este dato.',
   agreed: 'Varios nodos coinciden',
   matched: 'El contrato y el índice de tokens coinciden',

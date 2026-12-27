@@ -43,7 +43,7 @@ For [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-
 
 ## The two GAS tokens you never bought
 
-Two N3 MainNet contracts use the symbol GAS and report exactly 100,000,000 GAS for every address in the capture, all 42 of them. A freshly made, never used address gets the same answer from the public nodes. The token index lists both with `lastupdatedblock` 0, so no transfer put them there.
+Two N3 MainNet contracts use the symbol GAS and report exactly 100,000,000 GAS for every address in the capture, all 42 of them. A freshly made, never used address gets the same answer from the COZ and NSPCC nodes. The NGD node leaves both out. The token index lists both with `lastupdatedblock` 0, so no transfer put them there.
 
 | Contract | Name it gives |
 | --- | --- |
@@ -57,7 +57,7 @@ Native GAS is `0xd2a4cff31913016155e38e474a2c06d08be276cf`. Tallyspar counts onl
 | Reading | How it is checked |
 | --- | --- |
 | NEO and GAS | Call each native contract’s `balanceOf`. Compare any entries from the [token index](https://developers.neo.org/docs/n3/reference/rpc/getnep17balances) by contract hash. Compare NEO with the account state too. Only an explicit contract result can establish zero. |
-| Unclaimed GAS | Read [getunclaimedgas](https://developers.neo.org/docs/n3/reference/rpc/getunclaimedgas) for this address. The number can change each block. Different readings remain separate in the evidence. |
+| Unclaimed GAS | Read [getunclaimedgas](https://developers.neo.org/docs/n3/reference/rpc/getunclaimedgas) for this address. It grows with every block, so two nodes one block apart differ slightly. Readings within 1% show the lowest one. A wider gap is shown as unknown. |
 | Wallet difference | Subtract the amount you typed from the corresponding on-chain balance. A positive result means the wallet shows less. |
 | Fee budget | Subtract the quoted total fee, GAS to send and reserve from the GAS balance. A negative remainder is the shortfall. No estimated fee is supplied. |
 | Vote | Compare the vote key in NEO account state with the [committee keys](https://developers.neo.org/docs/n3/reference/rpc/getcommittee). An outside candidate and an absent vote are different outcomes. |
@@ -68,7 +68,7 @@ Automatic mode checks COZ and NSPCC first. A failure or disagreement can trigger
 
 ## Evidence and limits
 
-Run `node --test --test-concurrency=1` offline. With the local preview running, open [the browser checks](http://127.0.0.1:4173/tools/browser.html) to repeat the layout and simulated-node tests. The [MainNet capture](proof/mainnet.json) covers 42 distinct public addresses. For 25 addresses both positive native balances matched the index and an independent decoder of raw storage. All captures came from **one endpoint**. The test suite simulates other nodes, outages and conflicting responses. Live browser CORS remains unverified.
+Run `node --test --test-concurrency=1` offline. With the local preview running, open [the browser checks](http://127.0.0.1:4173/tools/browser.html) to repeat the layout and simulated-node tests. The [MainNet capture](proof/mainnet.json) covers 42 distinct public addresses. For 25 addresses both positive native balances matched the index and an independent decoder of raw storage. All captures came from **one endpoint**. The test suite simulates other nodes, outages and conflicting responses. Chrome 159 also ran live checks from the published page against each of the three nodes, and with one of them blocked. See [the live browser check](proof/README.md#live-browser-check).
 
 The app has no analytics, cookies or account history. Nodes can see the queried address and your IP. The site host may log page requests. Your shell may keep command history. Wallet figures and fee inputs stay local.
 

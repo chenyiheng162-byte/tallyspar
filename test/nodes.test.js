@@ -137,6 +137,26 @@ test('a missing native call cannot be filled in by the index or account state', 
   assert.equal(r.vote.status, 'unknown')
 })
 
+test('a block of growth in unclaimed GAS shows the lower reading, a wide gap stays unknown', async () => {
+  const read = (coz, nspcc) => cluster((n, f, v) => {
+    if (f === 'pending') v.unclaimed = { coz, nspcc, ngd: nspcc }[n]
+  }).read()
+  for (const pair of [['241801869', '241801824'], ['241801824', '241801869'], ['1000', '990']]) {
+    const r = await read(...pair)
+    assert.equal(r.pending, pair.toSorted((a, b) => a - b)[0])
+    assert.equal(r.checks.pending, 'growing')
+    assert.equal(r.changing, false)
+    assert.equal(r.rows.length, 2)
+  }
+  for (const pair of [['1000', '989'], ['0', '1'], ['241801824', '0'], ['9', '10']]) {
+    const r = await read(...pair)
+    assert.equal(r.pending, null)
+    assert.equal(r.checks.pending, 'different')
+    assert.equal(r.changing, true)
+    assert.equal(r.rows.length, 3)
+  }
+})
+
 test('positive unclaimed GAS with zero NEO is held back even if both nodes say it', async () => {
   const { read, fetchImpl } = cluster((n, f, v) => {
     if (f === 'neo') v.stack[0].value = '0'
