@@ -1,0 +1,13 @@
+{
+  "name": "tallyspar",
+  "version": "1.0.0",
+  "description": "Check one Neo N3 address against native balances and wallet readings",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "test": "node --test --test-concurrency=1",
+    "start": "node tools/serve.js"
+  }
+}
