@@ -1,5 +1,9 @@
 import example from '../lib/example.js'
 import { GAS } from '../lib/decode.js'
+import en from '../locales/en.js'
+import zh from '../locales/zh.js'
+import ja from '../locales/ja.js'
+import es from '../locales/es.js'
 
 const frame = document.querySelector('iframe')
 const win = frame.contentWindow
@@ -26,9 +30,12 @@ function change(id, value) {
   get(id).value = value
   get(id).dispatchEvent(new win.Event('change'))
 }
+function type(id, value) {
+  get(id).value = value
+  get(id).dispatchEvent(new win.Event('input', { bubbles: true }))
+}
 function submit(address = example.address) {
-  get('address').value = address
-  get('address').dispatchEvent(new win.Event('input'))
+  type('address', address)
   get('submit').click()
 }
 
@@ -42,8 +49,12 @@ function layout() {
   const ids = [...doc.querySelectorAll('[id]')].map(el => el.id)
   assert(new Set(ids).size === ids.length, 'Duplicate ID')
   for (const e of doc.querySelectorAll('input,select')) assert(e.labels?.length, 'Missing label · ' + e.id)
+  for (const e of doc.querySelectorAll('button,summary')) {
+    assert(e.textContent.trim() || e.getAttribute('aria-label'), 'Unnamed control · ' + e.id)
+  }
   for (const attr of ['aria-labelledby', 'aria-describedby']) {
     for (const e of doc.querySelectorAll('[' + attr + ']')) {
+      if (e.closest('[hidden]')) continue
       for (const id of e.getAttribute(attr).split(' ')) assert(get(id), 'Missing reference · ' + id)
     }
   }
@@ -142,17 +153,157 @@ async function simulatedNodes() {
   assert(get('output').hidden && get('notice').innerText === 'Check cancelled', 'Cancellation')
   get('demo').click()
   await ready()
-  assert(get('output').classList.contains('saved'), 'Restore example')
+  assert(get('output').classList.contains('saved') && !get('history'), 'Restore example')
   get('clear').click()
   assert(win.document.activeElement === get('address') && !get('record').innerHTML, 'Clear and focus')
-  frame.remove()
+  mode = 'normal'
   record('Local input checks, node selection, disagreement, outage, cancellation and reset')
+}
+
+// Only the iframe's transport and download controls are replaced.
+function simulate(answer) {
+  const calls = []
+  win.fetch = async (url, { body }) => {
+    const { id, method, params } = JSON.parse(body)
+    calls.push({ url, method, params })
+    const result = answer(method, url)
+    return new win.Response(JSON.stringify({ jsonrpc: '2.0', id, result }))
+  }
+  return calls
+}
+async function slip() {
+  await until(() => !get('output').hidden)
+  assert(win.document.activeElement === get('sheet-title'), 'New result focus')
+  for (const d of win.document.querySelectorAll('details')) d.open = true
+  layout()
+  return get('record').innerText
+}
+
+async function snapshot(t) {
+  submit()
+  await slip()
+  const calls = simulate(() => null)
+  let file, download
+  win.URL.createObjectURL = blob => { file = blob; return 'blob:local' }
+  win.HTMLAnchorElement.prototype.click = function () { download = this.download }
+  get('saveSnapshot').click()
+  await until(() => file && download)
+  const saved = JSON.parse(await file.text())
+  assert(saved.address === example.address && saved.gas === '87453844' && !saved.rows, 'Saved file')
+  assert(get('changes').matches('[role=status],[aria-live],output'), 'Comparison announcements')
+  async function load(contents, expected) {
+    const transfer = new win.DataTransfer()
+    transfer.items.add(new win.File([contents], 'earlier.json', { type: 'application/json' }))
+    get('oldSnapshot').files = transfer.files
+    get('oldSnapshot').dispatchEvent(new win.Event('change', { bubbles: true }))
+    await until(() => get('changes').innerText.includes(expected))
+    layout()
+  }
+  const before = { ...saved, at: '2021-01-01T00:00:00.000Z', gas: '87453845', pending: null }
+  await load(JSON.stringify(before), '-0.00000001')
+  assert(get('changes').innerText.includes(t.unknown), 'Missing old value treated as zero')
+  await load('{', t.invalidSnapshot)
+  assert(!get('changes').innerText.includes('-0.00000001'), 'Stale comparison')
+  assert(!calls.length, 'File action contacted a node')
+}
+
+async function receipt(t) {
+  change('mode', 'receipt')
+  assert(get('output').hidden && get('address').value === example.address, 'Receipt mode reset')
+  const txid = '0x' + 'a'.repeat(64)
+  const alias = '0x53186ae99546421509079d44a5383ed26e3bca44'
+  // The demo balanceOf script starts with a 20-byte account argument.
+  const to = btoa(atob(example.gas.script).slice(2, 22))
+  function transfer(contract) {
+    return { contract, eventname: 'Transfer', state: { type: 'Array', value: [
+      { type: 'ByteString', value: '9JKxZqLQ3F9BZ6xyxuqi4Bs7UFI=' },
+      { type: 'ByteString', value: to }, { type: 'Integer', value: '123456789' }
+    ] } }
+  }
+  let split = false
+  const calls = simulate((method, url) => {
+    if (method === 'getversion') return { protocol: { network: 860833102, addressversion: 53 } }
+    if (method === 'getrawtransaction') {
+      return { hash: txid, blockhash: '0x' + 'b'.repeat(64), confirmations: 2, vmstate: 'HALT' }
+    }
+    if (method === 'getapplicationlog') {
+      const notifications = split && url.includes('nspcc') ? [] : [transfer(GAS), transfer(alias)]
+      return { txid, executions: [{ trigger: 'Application', vmstate: 'HALT', notifications }] }
+    }
+  })
+  type('txid', txid.slice(0, -1))
+  get('submit').click()
+  await until(() => get('txid').getAttribute('aria-invalid') === 'true')
+  assert(win.document.activeElement === get('txid'), 'Invalid transaction focus')
+  assert(!calls.length && get('notice').innerText.includes(t.invalidTx), 'Invalid transaction sent')
+  type('txid', txid)
+  get('submit').click()
+  const text = await slip()
+  assert(text.includes(t.txReceived) && text.includes('1.23456789'), 'Native payment')
+  assert(text.includes(t.txAlias) && text.includes(alias) && !get('history'), 'Same-symbol token')
+  assert(calls.length === 6 && calls.every(c => c.params.every(p => p === txid || p === 1)), 'Recipient sent')
+  split = true
+  get('submit').click()
+  const unknown = await slip()
+  assert(unknown.includes(t.txUnknown) && !unknown.includes('1.23456789'), 'Conflicting logs')
+  change('mode', 'balance')
+  assert(get('output').hidden, 'Stale receipt')
+}
+
+async function legacy(lang) {
+  const address = 'ANeo2toNeo3MigrationAddressxwPB2Hz'
+  const calls = simulate(() => null)
+  const links = ['https://neo.org/blog/details/4320', 'https://x.com/ngd_neo/status/2062776789496463787']
+  const notice = get('notice')
+  function guidance() {
+    const anchors = [...notice.querySelectorAll('a')]
+    assert(links.every(url => anchors.some(a => a.href === url && a.innerText.trim() && a.tabIndex >= 0)),
+      'Missing Legacy source')
+    assert(['2025-10-31', '2026-07-08', '2026-12-27'].every(date => notice.innerText.includes(date)),
+      'Missing Legacy dates')
+    assert(get('output').hidden && notice.matches('[role=status],[aria-live]'), 'Legacy announcement')
+    layout()
+  }
+  submit(address)
+  await until(() => get('address').getAttribute('aria-invalid') === 'true')
+  assert(win.document.activeElement === get('address'), 'Legacy focus')
+  guidance()
+  const original = notice.innerText
+  change('lang', lang === 'en' ? 'zh' : 'en')
+  guidance()
+  assert(notice.innerText !== original, 'Legacy language switch')
+  change('lang', lang)
+  submit(address.slice(0, -1) + 'y')
+  await until(() => get('address').getAttribute('aria-invalid') === 'true')
+  assert(!calls.length && !notice.querySelector('a') && !notice.innerText.includes('2025-10-31'),
+    'Invalid checksum got Legacy advice or input left the page')
+  layout()
+}
+
+async function mobileFlows() {
+  const balances = win.fetch
+  for (const [lang, t] of Object.entries({ en, zh, ja, es })) {
+    change('lang', lang)
+    for (let i = 0; i < 2; i++) {
+      win.fetch = balances
+      await snapshot(t)
+      await receipt(t)
+      await legacy(lang)
+      get('clear').click()
+      assert(get('output').hidden && !get('record').textContent && !get('address').value &&
+        !get('txid').value && win.document.activeElement === get('address'), 'Clear all inputs and results')
+      get('theme').click()
+    }
+    record('320 px · ' + lang + ' · local files, receipt and Legacy · two themes')
+  }
 }
 
 try {
   await until(() => get('output') && !get('output').hidden)
   await matrix()
   await simulatedNodes()
+  await mobileFlows()
+  frame.remove()
   status.textContent = 'Passed · 88 layouts and simulated RPC checks'
 } catch (error) {
   status.textContent = 'Failed · ' + frame.width + ' px · ' + error.message

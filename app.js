@@ -3,8 +3,12 @@ import zh from './locales/zh.js'
 import es from './locales/es.js'
 import ja from './locales/ja.js'
 import { check, endpoints, replay, summary } from './lib/check.js'
-import { format, compare, units } from './lib/amount.js'
+import { compare, units } from './lib/amount.js'
 import { NEO, GAS } from './lib/decode.js'
+import { checkReceipt } from './lib/receipt.js'
+import { receiptLines, formatReading } from './lib/presentation.js'
+import { parseAddress } from './lib/address.js'
+import { makeSnapshot, parseSnapshot, compareSnapshots, SNAPSHOT_LIMIT } from './lib/snapshot.js'
 import example from './lib/example.js'
 
 const languages = { en, zh, es, ja }
@@ -12,6 +16,9 @@ const $ = id => document.getElementById(id)
 let t = en, active = null, result = null, message = '', error = false
 const address = $('address')
 const source = $('node')
+const mode = $('mode')
+const txid = $('txid')
+let previous = null
 
 function el(tag, text, cls) {
   const e = document.createElement(tag)
@@ -30,8 +37,31 @@ function disclosure(title, id, cls) {
 function notice(key = '', warning = false) {
   message = key
   error = warning
-  $('notice').textContent = t[key] || ''
+  const area = $('notice')
+  area.textContent = t[key] || ''
+  if (key === 'legacyAddress') {
+    const lines = t.legacyAddress.split('\n')
+    const urls = lines.splice(-2)
+    area.replaceChildren(...lines.map(line => el('p', line)))
+    for (const [index, label] of [t.legacyShutdown, t.legacyNotice].entries()) {
+      const link = el('a', label)
+      link.href = urls[index]
+      link.rel = 'noreferrer'
+      area.append(link)
+    }
+  }
   $('notice').classList.toggle('warning', warning)
+}
+
+function configure() {
+  const payment = mode.value === 'receipt'
+  $('address-label').textContent = payment ? t.recipient : t.address
+  $('transaction').hidden = !payment
+  $('sources').hidden = payment
+  $('automatic').hidden = payment || source.value !== 'auto'
+  $('action').textContent = payment ? t.checkTx : t.check
+  $('privacy').textContent = payment ? t.txPrivacy : t.privacy
+  $('demo').hidden = payment || !!active
 }
 
 function localize() {
@@ -47,12 +77,13 @@ function localize() {
   if (lang === 'en') {
     $('title').replaceChildren('Wallet looks ', el('em', 'empty?'))
   }
+  configure()
   notice(message, error)
   if (result) render(result, true)
 }
 
 function amount(raw, key) {
-  return raw == null ? t.unknown : format(raw, key === 'neo' ? 0 : 8)
+  return formatReading(raw, key, t)
 }
 
 function metric(r, key) {
@@ -189,12 +220,105 @@ function support(r) {
   return panel
 }
 
+function showChanges(area, before, after) {
+  const delta = compareSnapshots(before, after)
+  area.replaceChildren(el('p', t.before + ' · ' + before.at, 'small'),
+    el('p', t.after + ' · ' + after.at, 'small'))
+  for (const key of ['neo', 'gas', 'pending']) {
+    const line = el('section', null, 'reading')
+    const list = el('dl')
+    for (const [label, value] of [[t.before, before[key]], [t.after, after[key]], [t.delta, delta[key]]]) {
+      const pair = el('div', null, 'line')
+      const sign = label === t.delta && value != null && BigInt(value) > 0n ? '+' : ''
+      pair.append(el('dt', label), el('dd', sign + amount(value, key)))
+      list.append(pair)
+    }
+    line.append(el('h3', t[key]), list)
+    area.append(line)
+  }
+}
+
+function historyPanel(r) {
+  const panel = disclosure(t.history, 'history')
+  const after = makeSnapshot(r)
+  const save = el('button', t.saveSnapshot, 'secondary')
+  save.id = 'saveSnapshot'
+  save.type = 'button'
+  save.onclick = () => {
+    const link = el('a')
+    const blob = new Blob([JSON.stringify(after, null, 2) + '\n'], { type: 'application/json' })
+    link.href = URL.createObjectURL(blob)
+    link.download = 'tallyspar-' + after.at.slice(0, 19).replaceAll(':', '-') + 'Z.json'
+    document.body.append(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+  }
+  const hint = el('p', t.fileHint, 'small')
+  hint.id = 'file-hint'
+  const label = el('label', t.oldSnapshot)
+  const picker = el('input')
+  picker.id = label.htmlFor = 'oldSnapshot'
+  picker.type = 'file'
+  picker.accept = '.json,application/json'
+  picker.setAttribute('aria-describedby', hint.id)
+  const area = el('div')
+  area.id = 'changes'
+  area.setAttribute('role', 'status')
+  area.setAttribute('aria-atomic', 'true')
+  if (previous) showChanges(area, previous, after)
+  let sequence = 0
+  picker.onchange = async () => {
+    const file = picker.files[0]
+    if (!file) return
+    picker.value = ''
+    const request = ++sequence
+    previous = null
+    area.replaceChildren()
+    try {
+      if (file.size > SNAPSHOT_LIMIT) throw Error('invalidSnapshot')
+      const before = await parseSnapshot(await file.text())
+      if (!panel.isConnected || request !== sequence) return
+      showChanges(area, before, after)
+      previous = before
+    } catch (issue) {
+      if (!panel.isConnected || request !== sequence) return
+      const key = ['snapshotMismatch', 'snapshotOrder'].includes(issue.message) ? issue.message : 'invalidSnapshot'
+      area.append(el('p', t[key], 'warning'))
+    }
+  }
+  panel.append(hint, save, label, picker, area)
+  return panel
+}
+
+function paymentSlip(r) {
+  const content = $('record')
+  const [conclusion, ...lines] = receiptLines(r, t)
+  const status = el('p', conclusion, 'outcome')
+  status.id = 'outcome'
+  if (r.status !== 'received') status.classList.add('warning')
+  const meta = el('div', null, 'meta')
+  meta.append(el('div', t.recipient), el('code', r.address))
+  content.replaceChildren(meta, status)
+  for (const line of lines) {
+    if (line.startsWith('0x')) content.append(el('code', line))
+    else if (line === t.txNote) content.append(el('p', line, 'small'))
+    else if (line.startsWith(t.txNeo) || line.startsWith(t.txGas)) content.append(el('p', line, 'paid'))
+    else content.append(el('p', line, 'warning small'))
+  }
+  content.append(el('h3', t.txid), el('code', r.txid))
+  if (r.blockHash) content.append(el('h3', t.txBlock), el('code', r.blockHash))
+}
+
 function render(r, preserve = false) {
   const content = $('record')
+  $('sheet-title').textContent = r.txid ? t.receiptMode : t.receipt
+  $('kind').textContent = r.saved ? t.offline : t.mainnet + ' · ' + t.live
+  $('output').classList.toggle('saved', !!r.saved)
+  $('output').hidden = false
+  if (r.txid) return paymentSlip(r)
   const opened = preserve ? [...content.querySelectorAll('details[open]')].map(e => e.id) : []
-  const inputs = preserve ? [...content.querySelectorAll('input')].map(e => [e.id, e.value]) : []
-  $('kind').textContent = r.saved ? t.offline : t.live
-  $('output').classList.toggle('saved', r.saved)
+  const inputs = preserve ? [...content.querySelectorAll('input:not([type=file])')].map(e => [e.id, e.value]) : []
   const meta = el('div', null, 'meta')
   meta.append(el('code', r.address), el('div', (r.saved ? t.saved : t.observed) +
     ' · ' + r.at.slice(0, 19).replace('T', ' ') + ' UTC'))
@@ -226,16 +350,16 @@ function render(r, preserve = false) {
   if (r.aliasConflict) content.append(el('p', t.aliasConflict, 'warning small'))
   if (r.neo != null || r.gas != null) content.append(calculator(r, false))
   if (r.gas != null) content.append(calculator(r, true))
+  if (!r.saved) content.append(historyPanel(r))
   content.append(evidence(r), support(r))
   if (r.saved) content.append(el('p', t.sampleTip, 'sample-tip small'))
   for (const id of opened) if ($(id)) $(id).open = true
   for (const [id, value] of inputs) if ($(id)) $(id).value = value
-  $('output').hidden = false
 }
 
 function busy(state) {
   $('submit').disabled = state
-  $('demo').hidden = state
+  $('demo').hidden = state || mode.value === 'receipt'
   $('cancel').hidden = !state
   $('output').setAttribute('aria-busy', String(state))
 }
@@ -244,7 +368,8 @@ function reset() {
   active?.abort()
   active = null
   busy(false)
-  result = null
+  result = previous = null
+  txid.removeAttribute('aria-invalid')
   $('record').replaceChildren()
   $('output').hidden = true
   address.removeAttribute('aria-invalid')
@@ -261,7 +386,9 @@ async function run(sample, focus = true) {
   }
   try {
     const reading = sample ? await replay(example)
-      : await check(address.value, { node: source.value, signal: operation.signal })
+      : mode.value === 'receipt'
+        ? await checkReceipt(address.value, txid.value, { signal: operation.signal })
+        : await check(address.value, { node: source.value, signal: operation.signal })
     if (active !== operation) return
     result = reading
     notice()
@@ -271,7 +398,10 @@ async function run(sample, focus = true) {
     if (active !== operation) return
     const code = Object.hasOwn(t, issue.message) ? issue.message : 'badReply'
     notice(code, true)
-    if (['invalidAddress', 'legacyAddress', 'evmAddress'].includes(code)) {
+    if (code === 'invalidTx') {
+      txid.setAttribute('aria-invalid', 'true')
+      txid.focus()
+    } else if (['invalidAddress', 'legacyAddress', 'evmAddress'].includes(code)) {
       address.setAttribute('aria-invalid', 'true')
       address.focus()
     }
@@ -291,10 +421,28 @@ $('query').onsubmit = event => {
   event.preventDefault()
   if (!active) run(false)
 }
-$('clear').onclick = () => { reset(); address.value = ''; address.focus() }
+$('clear').onclick = () => { reset(); address.value = txid.value = ''; address.focus() }
+mode.onchange = () => {
+  reset()
+  txid.value = ''
+  configure()
+}
+txid.oninput = reset
 $('cancel').onclick = () => { reset(); notice('cancelled'); address.focus() }
 $('demo').onclick = () => { address.value = ''; run(true) }
-address.oninput = reset
+address.oninput = async () => {
+  reset()
+  // Only a fully checked Legacy address gets guidance. Pasting never starts RPC.
+  const input = address.value.trim()
+  if (!/^A.{33}$/.test(input)) return
+  try {
+    await parseAddress(input)
+  } catch (issue) {
+    if (issue.message === 'legacyAddress' && address.value.trim() === input && !active && !result) {
+      notice('legacyAddress', true)
+    }
+  }
+}
 source.onchange = () => {
   $('automatic').hidden = source.value !== 'auto'
   if (source.value === 'auto') source.setAttribute('aria-describedby', 'automatic')

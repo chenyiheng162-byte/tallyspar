@@ -173,3 +173,22 @@ footer { flex-wrap: wrap; color: var(--muted); border-top: 1px solid var(--rule)
   .metric, .reading { break-inside: avoid }
   h2::before { content: 'Tallyspar · ' }
 }
+
+.task { display: flex; gap: .5rem 1rem; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-bottom: .55rem }
+#mode { padding-inline: .65rem; background: var(--soft); color: var(--blue); border: 1px solid var(--rule) }
+#transaction { margin: 1rem 0 }
+#txid { margin-top: .45rem }
+#notice p { margin: 0 0 .6rem; font-weight: 500 }
+#notice a { display: block; padding-block: .45rem; font-size: .9rem }
+h2:focus-visible { outline: 2px solid white; outline-offset: 3px }
+.paid { font-size: 1.14rem; color: var(--blue); font-weight: 650; font-variant-numeric: tabular-nums }
+#oldSnapshot { padding: .6rem; font: inherit }
+#history input::file-selector-button { max-width: 100%; white-space: normal; padding: .4rem; cursor: pointer }
+#changes:not(:empty) { margin-top: 1rem }
+#changes .line:last-child { font-weight: 650; color: var(--blue) }
+@media (max-width: 460px) {
+  #mode { width: 100% }
+}
+@media print {
+  #oldSnapshot, label[for=oldSnapshot] { display: none }
+}

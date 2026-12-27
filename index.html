@@ -38,20 +38,33 @@
       <h1 id="title"></h1>
       <p class="lead" data-t="lead"></p>
       <form id="query" autocomplete="off" novalidate>
+        <div class="task">
+          <label for="mode" data-t="mode"></label>
+          <select id="mode">
+            <option value="balance" data-t="balanceMode"></option>
+            <option value="receipt" data-t="receiptMode"></option>
+          </select>
+        </div>
         <div class="line">
-          <label for="address" data-t="address"></label>
+          <label for="address" id="address-label"></label>
           <button type="button" id="clear" class="link" data-t="clear"></button>
         </div>
         <input id="address" aria-describedby="protect privacy notice" type="text" autocapitalize="off" spellcheck="false" autocomplete="off" dir="ltr">
         <p id="protect" data-t="protect" class="small"></p>
+        <div id="transaction" hidden>
+          <label for="txid" data-t="txid"></label>
+          <input id="txid" type="text" aria-describedby="tx-hint privacy notice" autocapitalize="off" spellcheck="false" autocomplete="off" dir="ltr" placeholder="0x…">
+          <p id="tx-hint" data-t="txHint" class="small"></p>
+        </div>
+        <p class="small" id="privacy"></p>
+        <div id="notice" role="status" aria-live="polite"></div>
         <div class="buttons">
           <button type="submit" class="primary" id="submit">
-            <span data-t="check"></span><span aria-hidden="true">→</span>
+            <span id="action"></span><span aria-hidden="true">→</span>
           </button>
           <button type="button" id="demo" class="link" data-t="demo"></button>
           <button type="button" id="cancel" class="link" data-t="cancel" hidden></button>
         </div>
-        <div id="notice" role="status" aria-live="polite"></div>
         <div class="line" id="sources">
           <label for="node" data-t="source"></label>
           <select id="node" aria-describedby="automatic">
@@ -59,7 +72,6 @@
           </select>
         </div>
         <p class="small" id="automatic" data-t="autoHelp"></p>
-        <p class="small" id="privacy" data-t="privacy"></p>
       </form>
     </section>
     <section id="output" aria-labelledby="sheet-title" hidden>
