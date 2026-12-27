@@ -157,6 +157,18 @@ test('a block of growth in unclaimed GAS shows the lower reading, a wide gap sta
   }
 })
 
+test('no node ever receives more than three requests at once', async () => {
+  const open = {}
+  let most = 0
+  const r = await cluster(async n => {
+    most = Math.max(most, open[n] = (open[n] ?? 0) + 1)
+    await new Promise(done => setTimeout(done, 2))
+    open[n]--
+  }).read()
+  assert.equal(most, 3)
+  assert.equal(r.degraded, false)
+})
+
 test('positive unclaimed GAS with zero NEO is held back even if both nodes say it', async () => {
   const { read, fetchImpl } = cluster((n, f, v) => {
     if (f === 'neo') v.stack[0].value = '0'
