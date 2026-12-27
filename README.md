@@ -19,7 +19,7 @@ The page and CLI support English, 简体中文, 日本語 and Español. [View th
 
 ## Run locally
 
-Use a current Node 24 release. No packages, API keys or build step are required.
+Use Node 24.2 or later for [the CLI entry point](https://nodejs.org/api/esm.html#importmetamain). No packages, API keys or build step are required.
 
 ```sh
 node cli.js --demo
