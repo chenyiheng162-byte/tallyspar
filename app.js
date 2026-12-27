@@ -3,7 +3,7 @@ import zh from './locales/zh.js'
 import es from './locales/es.js'
 import ja from './locales/ja.js'
 import { check, endpoints, replay, summary } from './lib/check.js'
-import { format, compare } from './lib/amount.js'
+import { format, compare, units } from './lib/amount.js'
 import { NEO, GAS } from './lib/decode.js'
 import example from './lib/example.js'
 
@@ -116,6 +116,7 @@ function calculator(r, isFee) {
   const form = el('form')
   form.autocomplete = 'off'
   const fields = isFee ? ['fee', 'send', 'reserve'] : ['walletNeo', 'walletGas']
+  if (r.saved) form.append(el('p', t.sampleTip, 'warning small'))
   const answer = el('output')
   answer.setAttribute('aria-live', 'polite')
   form.append(el('p', t[isFee ? 'feeHint' : 'compareHint'], 'small'))
@@ -124,6 +125,7 @@ function calculator(r, isFee) {
     label.htmlFor = id
     const input = el('input')
     input.id = id
+    if (id === 'fee') input.setAttribute('aria-required', 'true')
     input.inputMode = id === 'walletNeo' ? 'numeric' : 'decimal'
     input.autocomplete = 'off'
     input.spellcheck = false
@@ -148,6 +150,9 @@ function calculator(r, isFee) {
         const short = rest != null && rest.startsWith('-')
         answer.classList.toggle('warning', short || rest == null)
         answer.textContent = (short ? t.short : t.left) + ' · ' + amount(short ? rest.slice(1) : rest, 'gas')
+        if (rest === '0' && units(data.reserve.trim() || '0') === '0') {
+          answer.append(el('div', t.noSpare, 'warning'))
+        }
       } else {
         answer.append(el('div', t.difference))
         for (const [currency, diff, value] of [['NEO', c.neoDelta, data.walletNeo], ['GAS', c.gasDelta, data.walletGas]]) {
@@ -193,11 +198,13 @@ function render(r, preserve = false) {
   const meta = el('div', null, 'meta')
   meta.append(el('code', r.address), el('div', (r.saved ? t.saved : t.observed) +
     ' · ' + r.at.slice(0, 19).replace('T', ' ') + ' UTC'))
-  const status = el('p', t[r.status], 'outcome')
+  const status = el('p', r.saved ? t.offlineNote : t[r.status], 'outcome')
+  status.id = 'outcome'
   if (r.status !== 'found') status.classList.add('warning')
   content.replaceChildren(meta, status)
-  if (r.degraded || r.changing || r.status === 'conflict') {
+  if (r.degraded || r.changing || r.status === 'conflict' || r.aliasConflict || r.vote.status === 'voteConflict') {
     if (r.degraded) content.append(el('p', t.partialNode, 'warning small'))
+    if (r.pendingConflict) content.append(el('p', t.pendingConflict, 'warning small'))
     if (r.changing) content.append(el('p', t.changing, 'small'))
     const again = el('button', t.reset, 'link')
     again.onclick = () => source.focus()
@@ -207,7 +214,7 @@ function render(r, preserve = false) {
   for (const key of ['neo', 'gas', 'pending']) money.append(metric(r, key))
   content.append(money, el('p', t.feeNote, 'small fee-note'))
   const vote = el('p', null, 'vote')
-  vote.append(el('strong', t.vote), ' · ' + t[r.vote.status])
+  vote.append(el('strong', r.saved ? t.savedVote : t.vote), ' · ' + t[r.vote.status])
   if (r.vote.status === 'voteConflict') vote.classList.add('warning')
   content.append(vote)
   if (r.aliases.length) {
@@ -230,7 +237,7 @@ function busy(state) {
   $('submit').disabled = state
   $('demo').hidden = state
   $('cancel').hidden = !state
-  $('query').setAttribute('aria-busy', String(state))
+  $('output').setAttribute('aria-busy', String(state))
 }
 
 function reset() {
@@ -290,6 +297,8 @@ $('demo').onclick = () => { address.value = ''; run(true) }
 address.oninput = reset
 source.onchange = () => {
   $('automatic').hidden = source.value !== 'auto'
+  if (source.value === 'auto') source.setAttribute('aria-describedby', 'automatic')
+  else source.removeAttribute('aria-describedby')
   if (!result?.saved) {
     reset()
     if (address.value) notice('checkAgain')
