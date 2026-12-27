@@ -6,7 +6,7 @@ const types = { json: 'application/json', html: 'text/html', css: 'text/css', js
 const files = new Set([
   '/index.html', '/app.js', '/style.css', '/mark.svg', '/README.md', '/LICENSE', 
   '/tools/browser.html', '/tools/browser.js', '/proof/tallyspar.png', '/proof/mobile.png',
-  '/proof/README.md', '/proof/mainnet.json'
+  '/proof/README.md', '/proof/mainnet.json', '/proof/checks.json', '/proof/checks.md'
 ])
 export async function preview(req, res) {
   const path = req.url.split('?')[0].replace(/^\/$/, '/index.html')
