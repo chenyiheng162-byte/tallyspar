@@ -76,6 +76,7 @@ function evidence(row, t) {
   if (row.start != null) lines.push('  ' + t.range + '  ' + row.start + '–' + (row.end ?? t.unknown))
   if (row.excluded) lines.push('  ' + t[row.excluded])
   for (const [key, error] of Object.entries(row.errors)) lines.push('  ' + t[key] + ' — ' + t[error])
+  if (row.excluded) return lines
   for (const key of ['neo', 'gas', 'pending']) {
     if (row[key] != null) lines.push('  ' + t[key] + '  ' + amount(row[key], key))
   }
@@ -102,9 +103,10 @@ function report(r, t, input, diff) {
   for (const key of ['neo', 'gas', 'pending']) {
     lines.push(t[key] + '  ' + amount(r[key], key, t.unknown) + ' · ' + t[r.checks[key]])
   }
-  lines.push(t.feeNote, t.vote + ' — ' + t[r.vote.status])
+  lines.push(t.feeNote, (r.saved ? t.savedVote : t.vote) + ' — ' + t[r.vote.status])
   if (r.vote.candidate) lines.push(t.candidate + '  ' + r.vote.candidate)
   if (r.changing) lines.push(t.changing)
+  if (r.pendingConflict) lines.push(t.pendingConflict)
   if (r.aliases.length) lines.push(t.aliases, t.aliasNote)
   if (r.aliasConflict) lines.push(t.aliasConflict)
   if (r.degraded) lines.push(t.partialNode)
@@ -117,6 +119,7 @@ function report(r, t, input, diff) {
     const short = diff.remainder?.startsWith('-')
     lines.push('', (short ? t.short : t.left) + '  ' +
       amount(short ? diff.remainder.slice(1) : diff.remainder, 'gas', t.unknown), t.feeHint)
+    if (diff.remainder === '0' && units(input.reserve ?? '0') === '0') lines.push(t.noSpare)
   }
   lines.push('', t.evidence, t.methodNote)
   for (const row of r.rows) lines.push(...evidence(row, t))
@@ -151,7 +154,7 @@ export async function run(args, fetchImpl = globalThis.fetch) {
   try {
     const input = localAmounts(flags)
     const r = flags.demo ? await replay(sample) : await check(flags.address, { node: flags.node, fetchImpl })
-    const problem = r.neo == null || r.gas == null || r.aliasConflict || r.changing || r.vote.status === 'voteConflict'
+    const problem = r.pendingConflict || r.neo == null || r.gas == null || r.aliasConflict || r.changing || r.vote.status === 'voteConflict'
     return { code: problem ? 1 : 0, stdout: render(r, flags, t, input) }
   } catch (error) {
     const invalid = ['invalidAddress', 'evmAddress', 'legacyAddress', 'invalidAmount', 'needFee']

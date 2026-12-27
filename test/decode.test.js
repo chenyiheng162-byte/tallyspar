@@ -41,9 +41,9 @@ test('rejects invalid amounts consistently across methods', () => {
 test('distinguishes missing account state from a holder with no vote', () => {
   assert.deepEqual(decode('state', halt(empty)), { balance: null, vote: null })
   assert.deepEqual(decode('state', state([integer('109'), integer('15986727'), empty, integer('0')])),
-    { balance: '109', vote: null })
+    { balance: '109', height: 15986727, vote: null })
   assert.deepEqual(decode('state', state(fields)), {
-    balance: '1', vote: '0392fbd1d809a3c62f7dcde8f25454a1570830a21e4b014b3f362a79baf413e115'
+    balance: '1', height: 16057652, vote: '0392fbd1d809a3c62f7dcde8f25454a1570830a21e4b014b3f362a79baf413e115'
   })
 })
 
@@ -103,4 +103,13 @@ test('unknown methods and missing replies return a single safe error', () => {
   for (const key of ['neo', 'gas', 'state', 'pending', 'index', 'committee', 'unknown']) {
     for (const bad of [undefined, null, 0, 'input', [], {}]) reject(key, bad)
   }
+})
+
+test('NEO supply bound applies to all native NEO paths and leaves GAS untouched', () => {
+  const tooMany = integer('100000001')
+  reject('neo', halt(tooMany))
+  reject('state', state([tooMany, ...fields.slice(1)]))
+  reject('index', index([{ assethash: NEO, amount: tooMany.value }]))
+  assert.equal(decode('neo', halt(integer('100000000'))), '100000000')
+  assert.equal(decode('gas', halt(tooMany)), tooMany.value)
 })

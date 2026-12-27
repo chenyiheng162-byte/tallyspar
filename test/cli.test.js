@@ -17,7 +17,7 @@ function node(change = () => {}, requests = []) {
       getnep17balances: 'index', getunclaimedgas: 'pending',
       invokefunction: params[1] === 'getAccountState' ? 'state' : params[0] === GAS ? 'gas' : 'neo',
     }[method]
-    const data = { ...sample, version: { protocol: { network: 860833102, addressversion: 53 } }, height: 100 }
+    const data = { ...sample, version: { protocol: { network: 860833102, addressversion: 53 } }, height: 17_000_001 }
     const reply = { jsonrpc: '2.0', id, result: structuredClone(data[key]) }
     change(key, reply, url)
     return Response.json(reply)
