@@ -70,6 +70,7 @@ export default {
   committee: '委員会メンバー一覧',
   noEntry: '記載なし',
   returned: '取得済み',
+  heightGap: 'ブロック高の差が大きいため、集計から除外しました。',
   stale: '他のノードより遅れているため除外しました。',
   moved: 'ブロックの高さが前回より低いため除外しました。',
   voteConflict: '投票記録または委員会メンバー一覧に違いがあります。',

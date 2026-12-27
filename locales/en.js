@@ -70,6 +70,7 @@ export default {
   committee: 'Committee list',
   noEntry: 'No entry',
   returned: 'Received',
+  heightGap: 'Block ranges are too far apart. Excluded.',
   stale: 'Behind other nodes. Excluded.',
   moved: 'Block height moved backwards. Excluded.',
   voteConflict: 'Voting records or committee lists differ.',

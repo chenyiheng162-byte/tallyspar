@@ -70,6 +70,7 @@ export default {
   committee: '委员会名单',
   noEntry: '无相关条目',
   returned: '已收到数据',
+  heightGap: '区块高度相差过大，已排除此节点。',
   stale: '落后于其他节点，已排除。',
   moved: '区块高度出现回退，已排除。',
   voteConflict: '投票记录或委员会名单不一致。',

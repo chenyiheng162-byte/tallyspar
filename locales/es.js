@@ -70,6 +70,7 @@ export default {
   committee: 'Miembros del comité',
   noEntry: 'Sin registro',
   returned: 'Respuesta recibida',
+  heightGap: 'Las alturas de bloque difieren demasiado. Se excluyó este nodo.',
   stale: 'Nodo rezagado respecto a los demás. Se excluye.',
   moved: 'La altura del bloque retrocedió. Se excluye el nodo.',
   voteConflict: 'Los registros de voto o las listas del comité difieren.',
