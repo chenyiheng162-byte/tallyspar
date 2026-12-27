@@ -1,7 +1,7 @@
 {
   "name": "tallyspar",
-  "version": "1.0.0",
-  "description": "Check one Neo N3 address against native balances and wallet readings",
+  "version": "1.1.0",
+  "description": "Verify Neo N3 payments and compare native balances with your wallet or a saved check",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",

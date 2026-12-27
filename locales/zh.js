@@ -46,7 +46,7 @@ export default {
   noVote: '当前未投票',
   noNeo: 'NEO 余额为零',
   candidate: '候选人公钥',
-  aliases: '同名代币未计入余额',
+  aliases: '同符号代币未计入余额',
   aliasNote: '以上余额没有算进这些代币。代币合约想报多少余额都行，哪怕这个地址从没用过它。它们显示的大额“GAS”不是真正的 GAS，不能用来付手续费。',
   compare: '与我的钱包比对',
   compareHint: '填写钱包中此地址显示的金额。没有显示的请留空。GAS 的小数点请用英文句点（.）。',

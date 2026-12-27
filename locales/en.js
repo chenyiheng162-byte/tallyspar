@@ -124,7 +124,7 @@ export default {
   checkTx: 'Check payment',
   invalidTx: 'Check the N3 transaction ID. It must start with 0x followed by 64 hex digits.',
   txReceived: 'This address received native NEO or GAS from another address in this transaction.',
-  txNoGas: 'No incoming GAS from another address was found in this transaction.',
+  txNoGas: 'No incoming native GAS from another address was found in this transaction.',
   txNoMatch: 'The transaction succeeded. We found no native NEO or GAS sent from another address to this one.',
   txFailed: 'The transaction was included in a block but failed to execute. Its events cannot confirm a payment.',
   txUnknown: 'We could not verify this payment with both nodes. Check the transaction ID and try again later.',

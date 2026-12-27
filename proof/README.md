@@ -2,7 +2,20 @@
 
 A [wallet user](https://www.reddit.com/r/NEO/comments/1udrwoe/) reported an empty overview even though Tokens still showed funds. Another [held unclaimed GAS](https://www.reddit.com/r/NEO/comments/1rsj07q/) but lacked GAS for the fee. These are the questions behind the saved example.
 
-## Capture
+## Receiving a payment
+
+For 1.1, [three MainNet transactions and two balance readings](checks.md) have an independent [offline replay](../test/captures.test.js). The 121 NEO case is a batch with two transfers of exactly 121 NEO to **different recipients**. One of those recipients got 0.04091743 GAS from a mint as well. Only one of those NEO transfers belongs on their slip.
+
+The [checker](../lib/receipt.js) validates the full recipient address and public ID first. It checks the network on COZ and NSPCC before sending the ID. Each node receives at most two requests at once after its network check. The receipt uses six requests in all.
+
+- [getrawtransaction](https://developers.neo.org/docs/n3/reference/rpc/getrawtransaction) in verbose mode must return the expected transaction hash, a nonzero block hash and positive confirmations. Confirmation counts can differ as new blocks arrive.
+- [getapplicationlog](https://developers.neo.org/docs/n3/reference/rpc/getapplicationlog) must report the same ID and one Application execution. Both sources must agree on the block and execution status. A failed execution rolls back its effects, even if one node lists events.
+- For a successful execution, compare every three-field Transfer in order by contract, sender, recipient and integer quantity. Compare before summing. Unsupported shapes such as four-field NFT transfers, missing evidence and conflicting lists give an unknown result. Filtering a transfer index for an address could miss old entries, so no receipt relies on that index.
+- Match the serialized recipient bytes to the address locally. A positive native transfer from another address counts as incoming. Self-transfers, GAS issued from a null sender and transfers out are flagged separately. A different contract can report an event under the same token name. It contributes nothing to the native total.
+
+Two public nodes can share gaps. A missing match describes only these logs. It cannot rule out another payment or establish the payer’s identity. The two same-name GAS contracts in the [balance capture](mainnet.json) are exercised with **simulated** receipt events. None of the three real transactions is presented as a same-name payment.
+
+## Original balance capture
 
 [mainnet.json](mainnet.json) preserves the request, JSON-RPC response, endpoint, timing and UTC timestamp for each read. It contains 296 records from `https://mainnet1.neo.coz.io:443`, from 2026-12-27 06:09:23 to 06:13:13 UTC. A read-only relay collected them. This is a series of observations across blocks.
 
@@ -45,7 +58,7 @@ The [shared checker](../lib/check.js) verifies [network magic](https://developer
 
 - Reject a node if height retreats, advances over 10 blocks during sampling or predates the returned NEO account update.
 - Compare the intervals. A gap over five blocks is too wide. Exclude an isolated outlier when two agree on timing. With no close pair or two incompatible pairs, withhold the result. These thresholds are app choices. One source alone cannot establish freshness.
-- Bound each request to 5.5 seconds and one MiB. Automatic mode makes up to 27 requests. An explicitly selected node gets at most nine. Missing optional calls can leave a usable balance alongside a warning.
+- Bound each request to 5.5 seconds and one MiB. Automatic mode makes up to 27 requests. An explicitly selected node gets at most nine. Each node gets at most three concurrent balance requests. Missing optional calls can leave a usable balance alongside a warning.
 - Compare the native contracts below by hash. Check symbol matches separately. No other token balances count.
 
 | Asset | Native hash |
@@ -60,19 +73,25 @@ Run `node tools/serve.js` from the repository root. Open [the local test page](h
 
 The [desktop](tallyspar.png) and [320 px](mobile.png) screenshots show the saved example in an offscreen WebKit view. The view loaded the unmodified page and its local resources through a local URL handler. No public endpoint was needed.
 
-Checked 320, 360, 390, 460, 480, 768, 811, 900, 1024, 1280 and 1440 CSS pixels. Each width ran with four languages and both themes. The checks opened every section, measured horizontal overflow, checked field labels and description references, and tried large numbers and a one-atom shortfall. A separate browser run simulated node responses, cancellation, failure and disagreement. These were DOM tests. Physical phones and screen readers remain untested.
+The original balance page was checked at 320, 360, 390, 460, 480, 768, 811, 900, 1024, 1280 and 1440 CSS pixels. Each width ran with four languages and both themes. The checks opened every section, measured horizontal overflow, checked field labels and description references, and tried large numbers and a one-atom shortfall. A separate browser run simulated node responses, cancellation, failure and disagreement. These were DOM tests. Physical phones and screen readers remain untested.
+
+For 1.1 the same page also exercises each new flow at 320 CSS pixels in four languages and two themes. It simulates file selection and downloads, a late file read, a same-symbol event, payment disagreement and a Legacy address with a bad checksum. The checks use synthetic events. Repeat with a real keyboard and screen reader before relying on any accessibility claim.
+
+Run `node tools/check-tests.js` from the repository root for the offline regression demonstration. It first checks the original suites, then reports the first failed assertion for each deliberately changed copy. An unexpected pass or a broken test runner fails the demonstration.
 
 ## Live browser check
 
-**Done on 2026-12-27 around 06:32 UTC**, in headless Chrome 159 on macOS from `https://chenyiheng162-byte.github.io`. All six methods answered from COZ, NSPCC and NGD, each picked on its own. With COZ blocked, automatic mode said that some requests failed and used the other two. Loading the page sent no RPC request. The live page did not overflow at 360 px in Chinese, Japanese or Spanish. Nobody has tried it with a real screen reader or a physical phone yet.
+**Earlier balance checks only.** On 2026-12-27 around 06:32 UTC, in headless Chrome 159 on macOS from `https://chenyiheng162-byte.github.io`, all six balance methods answered from COZ, NSPCC and NGD, each picked on its own. With COZ blocked, automatic mode said that some requests failed and used the other two. Loading the page sent no RPC request. The live page did not overflow at 360 px in Chinese, Japanese or Spanish. Nobody has tried it with a real screen reader or a physical phone yet.
 
-To repeat it from another origin:
+The earlier run did not exercise the new receipt methods. To verify a 1.1 deployment from its actual origin, use a fresh browser context with the developer tools open. Record UTC time, origin, browser, endpoint, OPTIONS preflight, POST response and whether JavaScript could read the response. Use HTTPS, JSON POST, `Content-Type: application/json`, no credentials and no redirects.
 
 1. Open developer tools and load the page. The example should make no RPC requests.
 2. Select one node and check the public example address. Repeat for each endpoint below.
 3. Inspect the preflight and JSON POST responses. Record the origin, endpoint, UTC time and any blocked or unavailable methods. Verify `getversion`, `getblockcount`, `invokefunction`, `getnep17balances`, `getunclaimedgas` and `getcommittee`. Browser access may vary by origin or deployment.
 4. Compare with the CLI on the same node at a similar height. Use the node evidence for the unclaimed reading. Switch back to automatic mode, block one endpoint locally and confirm that the failure is reported.
-5. Tab through the form and expand the evidence with Enter or Space. Check the announced example label, progress, error and results with a screen reader. Recheck at 320 px and in dark mode.
+5. Choose Incoming N3 payment. Try the [first two transactions](checks.md#repeat-live). Check COZ and NSPCC separately in the network log for `getversion`, `getrawtransaction` with `[transactionID, 1]` and `getapplicationlog` with `[transactionID]`. Only the ID should leave the page. Expect 121 NEO with a separate mint warning, then 2.22153845 GAS. Block either host and verify there is no payment confirmation.
+6. Return to Balance, check a public address, save it, recheck the address and open the earlier file. Neither saving nor opening the file should send a request. Pasting a valid Legacy address should show the dated notices without an RPC call.
+7. Tab through the form and expand the evidence with Enter or Space. Check the announced example label, progress, error and results with a screen reader. Recheck at 320 px and in dark mode.
 
 | Node | HTTPS endpoint |
 | --- | --- |
