@@ -18,11 +18,11 @@ function embed(path) {
 const app = embed('app.js')
 const css = read('style.css')
 const mark = 'data:image/svg+xml;base64,' + encoded(read('mark.svg'))
-const page = read('index.html')
+export const page = read('index.html')
   .replace("default-src 'self'", "default-src 'none'; script-src data: " + hash(app) + "; style-src " + hash(css))
   .replaceAll('mark.svg', mark)
   .replace('<link rel="stylesheet" href="style.css">', () => '<style>' + css + '</style>')
   .replace('<script type="module" src="app.js"></script>', () => '<script type="module">' + app + '</script>')
   .replace('<a href="README.md" data-t="help"></a> · ', 'Tallyspar · ')
 
-process.stdout.write(page)
+if (import.meta.main) process.stdout.write(page)

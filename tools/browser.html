@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Tallyspar · Browser checks</title>
+<style>
+  body { font: 1rem/1.5 system-ui, sans-serif; max-width: 48rem; margin: 2rem auto; padding-inline: 1rem }
+  iframe { border: none; height: 820px; display: block }
+  div { overflow: auto }
+</style>
+<h1>Browser checks</h1>
+<p>This runs the saved example and simulated node responses inside the real page. No live RPC calls are needed.</p>
+<p id="status" role="status">Running…</p>
+<ol></ol>
+<div><iframe title="Tallyspar under test" width="320" src="../index.html"></iframe></div>
+<script type="module" src="browser.js"></script>
+</html>

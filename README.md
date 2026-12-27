@@ -13,7 +13,7 @@ For your own check, copy the **public N address** from your N3 wallet’s Receiv
 1. Choose automatic comparison or a single node. Select **Check address**.
 2. Confirm the full address on the slip. Open **Compare with my wallet**. Enter zero only if the wallet explicitly shows zero. Leave a blank display blank.
 3. If the readings differ, open **Inspect node evidence**. Check the network and block ranges. Retry after a few blocks or pick another node and submit again.
-4. To ask for help, review **Support summary** and copy it. It omits the address, amounts and voting key. A printout or full JSON report includes account data.
+4. To ask for help, review **Support summary** and copy it. It omits the address, amounts and candidate public key. A printout or full JSON report includes account data.
 
 The page and CLI support English, 简体中文, 日本語 and Español. [View the 320 px dark layout](proof/mobile.png).
 
@@ -57,7 +57,7 @@ Automatic mode checks COZ and NSPCC first. A failure or disagreement can trigger
 
 ## Evidence and limits
 
-Run `node --test --test-concurrency=1` offline. The [MainNet capture](proof/mainnet.json) covers 42 distinct public addresses. For 25 addresses both positive native balances matched the index and an independent decoder of raw storage. All captures came from **one endpoint**. The test suite simulates other nodes, outages and conflicting responses. Live browser CORS remains unverified.
+Run `node --test --test-concurrency=1` offline. With the local preview running, open [the browser checks](http://127.0.0.1:4173/tools/browser.html) to repeat the layout and simulated-node tests. The [MainNet capture](proof/mainnet.json) covers 42 distinct public addresses. For 25 addresses both positive native balances matched the index and an independent decoder of raw storage. All captures came from **one endpoint**. The test suite simulates other nodes, outages and conflicting responses. Live browser CORS remains unverified.
 
 The app has no analytics, cookies or account history. Nodes can see the queried address and your IP. The site host may log page requests. Your shell may keep command history. Wallet figures and fee inputs stay local.
 

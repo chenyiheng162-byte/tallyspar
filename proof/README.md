@@ -55,6 +55,9 @@ The [shared checker](../lib/check.js) verifies [network magic](https://developer
 
 ## Browser checks
 
+Run `node tools/serve.js` from the repository root. Open [the local test page](http://127.0.0.1:4173/tools/browser.html) in a current browser and keep the tab in front. It runs the real page in an iframe and replaces its RPC transport with in-memory replies for the interaction checks. It never needs a wallet.
+
+
 The [desktop](tallyspar.png) and [320 px](mobile.png) screenshots show the saved example in an offscreen WebKit view. The view loaded the unmodified page and its local resources through a local URL handler. No public endpoint was needed.
 
 Checked 320, 360, 390, 460, 480, 768, 811, 900, 1024, 1280 and 1440 CSS pixels. Each width ran with four languages and both themes. The checks opened every section, measured horizontal overflow, checked field labels and description references, and tried large numbers and a one-atom shortfall. A separate browser run simulated node responses, cancellation, failure and disagreement. These were DOM tests. Physical phones and screen readers remain untested.
